@@ -1,0 +1,98 @@
+nameOverride: ''
+fullnameOverride: ''
+
+debugContainer: false
+
+serviceAccount:
+  # Specifies whether a service account should be created
+  create: true
+  # Annotations to add to the service account
+  annotations: {}
+  # The name of the service account to use.
+  # If not set and create is true, a name is generated using the fullname template
+  name: ''
+
+deploymentAnnotations: {}
+
+podAnnotations: {}
+
+podSecurityContext:
+  runAsUser: 200
+  runAsGroup: 200
+  fsGroup: 200
+
+securityContext:
+  allowPrivilegeEscalation: false
+
+service:
+  port: 8080
+
+
+# This enables Linkerd sidecar injection
+mesh:
+  enabled: false
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    cert-manager.io/cluster-issuer: cluster-letsencrypt-prod
+    kubernetes.io/tls-acme: 'true'
+  hosts:
+    - host: example.com
+      paths:
+        - path: /
+          pathType: ImplementationSpecific
+  tls:
+    - secretName: seat-prod-tls
+      hosts:
+        - example.com
+
+resources: {}
+  # limits:
+  #   cpu: 100m
+  #   memory: 128Mi
+  # requests:
+  #   cpu: 100m
+  #   memory: 128Mi
+
+storage:
+  mariadb:
+    size: 8Gi
+  redis:
+    size: 8Gi
+  seat:
+    size: 8Gi
+
+auth:
+  mariadb:
+    username: seat
+    password: some_random_password
+    database: seat
+
+config:
+  seat:
+    debug: false
+    environment: development
+    key: random_alphanumeric_32_long_key_
+    logLevel: error
+  esi:
+    clientId: your_client_id
+    clientSecret: your_client_secret
+  smtp:
+    encryption: null
+    fromAddress: noreply@localhost.local
+    fromName: SeAT Administrator
+    host: smtp.mailtrap.io
+    password: null
+    port: 2525
+    username: null
+  plugins:
+    - cryptatech/seat-prices-janice
+    - hermesdj/seat-planetary-industry
+    - hermesdj/seat-industry
+    - recursivetree/seat-mineral-hauling
+    - recursivetree/seat-transport
+    - cryptatech/seat-fitting
+    - cryptaeve/seat-squad-sync
+    - depotism/seat-buyback

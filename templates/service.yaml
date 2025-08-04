@@ -1,0 +1,45 @@
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "seat.service.mariadb" . | quote }}
+  {{- if .Values.mesh.enabled }}
+  annotations:
+    config.linkerd.io/opaque-ports: "3306"
+  {{- end }}
+spec:
+  selector:
+    {{- include "seat.selectorLabels" . | nindent 4 }}
+  ports:
+  - port: 3306
+    targetPort: 3306
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "seat.service.redis" . | quote }}
+  {{- if .Values.mesh.enabled }}
+  annotations:
+    config.linkerd.io/opaque-ports: "6379"
+  {{- end }}
+spec:
+  selector:
+    {{- include "seat.selectorLabels" . | nindent 4 }}
+  ports:
+  - port: 6379
+    targetPort: 6379
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "seat.fullname" . }}
+  labels:
+    {{- include "seat.labels" . | nindent 4 }}
+spec:
+  ports:
+  - port: {{ .Values.service.port }}
+    targetPort: http
+    protocol: TCP
+    name: http
+  selector:
+    {{- include "seat.selectorLabels" . | nindent 4 }}

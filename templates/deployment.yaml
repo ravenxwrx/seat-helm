@@ -1,0 +1,135 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "seat.fullname" . }}
+  labels:
+    {{- include "seat.labels" . | nindent 4 }}
+  {{- if (or .Values.deploymentAnnotations .Values.mesh.enabled) }}
+  annotations:
+    {{- with .Values.deploymentAnnotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+    {{- if .Values.mesh.enabled }}
+    linkerd.io/inject: enabled
+    {{- end }}
+  {{- end }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "seat.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "seat.selectorLabels" . | nindent 8 }}
+    spec:
+      initContainers:
+        - name: create-dirs
+          image: busybox:latest
+          imagePullPolicy: Always
+          command: [ "sh", "-c", "mkdir -p /var/www/seat/storage/logs && mkdir -p /var/www/seat/storage/framework/cache && mkdir -p /var/www/seat/storage/framework/sessions && mkdir -p /var/www/seat/storage/framework/views" ]
+          volumeMounts:
+            - name: seat-storage
+              mountPath: /var/www/seat/storage
+      containers:
+      - name: mariadb
+        image: mariadb:10.11
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 3306
+        volumeMounts:
+        - name: mariadb-data
+          mountPath: /var/lib/mysql
+        envFrom:
+        - secretRef:
+            name: {{ include "seat.mariadb.secretName" . }}
+        securityContext:
+          {{- toYaml .Values.securityContext | nindent 12 }}
+      - name: redis
+        image: redis:7-alpine
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 6379
+        securityContext:
+          {{- toYaml .Values.securityContext | nindent 12 }}
+        volumeMounts:
+        - name: redis-storage
+          mountPath: /data
+      - name: scheduler
+        image: ghcr.io/eveseat/seat:{{ .Chart.AppVersion }}
+        imagePullPolicy: Always
+        args:
+        - cron
+        envFrom:
+        - secretRef:
+            name: {{ include "seat.seat.secretName" . }}
+        - configMapRef:
+            name: {{ include "seat.seat.configmapName" . }}
+        volumeMounts:
+        - name: seat-storage
+          mountPath: /var/www/seat/storage
+        securityContext:
+          {{- toYaml .Values.securityContext | nindent 12 }}
+      - name: worker
+        image: ghcr.io/eveseat/seat:{{ .Chart.AppVersion }}
+        imagePullPolicy: Always
+        args:
+        - worker
+        envFrom:
+        - secretRef:
+            name: {{ include "seat.seat.secretName" . }}
+        - configMapRef:
+            name: {{ include "seat.seat.configmapName" . }}
+        volumeMounts:
+        - name: seat-storage
+          mountPath: /var/www/seat/storage
+        securityContext:
+          {{- toYaml .Values.securityContext | nindent 12 }}
+      - name: seat
+        image: ghcr.io/eveseat/seat:{{ .Chart.AppVersion }}
+        imagePullPolicy: Always
+        args:
+        - web
+        envFrom:
+        - secretRef:
+            name: {{ include "seat.seat.secretName" . }}
+        - configMapRef:
+            name: {{ include "seat.seat.configmapName" . }}
+        volumeMounts:
+        - name: seat-storage
+          mountPath: /var/www/seat/storage
+        - name: seat-cache
+          mountPath: /home/seat/.cache/
+        ports:
+        - name: http
+          protocol: TCP
+          containerPort: 8080
+        securityContext:
+          {{- toYaml .Values.securityContext | nindent 12 }}
+      {{- if .Values.debugContainer }}
+      - name: debug
+        image: busybox:latest
+        imagePullPolicy: Always
+        command: [ "sh", "-c", "while true; do sleep 30; done;" ]
+        volumeMounts:
+        - name: seat-storage
+          mountPath: /var/www/seat/storage
+      {{- end }}
+      volumes:
+        - name: mariadb-data
+          persistentVolumeClaim:
+            claimName: {{ include "seat.mariadb.pvcName" . }}
+        - name: seat-storage
+          persistentVolumeClaim:
+            claimName: {{ include "seat.seat.pvcName" . }}
+        - name: redis-storage
+          persistentVolumeClaim:
+            claimName: {{ include "seat.redis.pvcName" . }}
+        - name: seat-cache
+          emptyDir: {}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      serviceAccountName: {{ include "seat.serviceAccountName" . }}

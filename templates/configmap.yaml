@@ -1,0 +1,36 @@
+{{- $domain := (index .Values.ingress.hosts 0) -}}
+apiVersion: v1
+data:
+  APP_DEBUG: {{ .Values.config.seat.debug | quote }}
+  APP_ENV: {{ .Values.config.seat.environment | quote }}
+  APP_KEY: {{ .Values.config.seat.key | quote }}
+  APP_LOCALE: en
+  APP_URL: https://{{ $domain.host }}
+  ESEYE_CACHE_CONNECTION: cache
+  ESEYE_CACHE_DRIVER: file
+  ESEYE_CACHE_LOCK_CONNECTION: default
+  ESEYE_CACHE_STORAGE_PATH: eseye
+  EVE_CALLBACK_URL: https://{{ $domain.host }}/auth/eve/callback
+  EVE_CLIENT_ID: {{ .Values.config.esi.clientId | quote }}
+  EVE_CLIENT_SECRET: {{ .Values.config.esi.clientSecret | quote }}
+  LOG_LEVEL: {{ .Values.config.seat.logLevel | quote }}
+  MAIL_DRIVER: smtp
+  MAIL_ENCRYPTION: {{ .Values.config.smtp.encryption | quote }}
+  MAIL_FROM_ADDRESS: {{ .Values.config.smtp.fromAddress | quote }}
+  MAIL_FROM_NAME: {{ .Values.config.smtp.fromName | quote }}
+  MAIL_HOST: {{ .Values.config.smtp.host | quote }}
+  MAIL_PASSWORD: {{ .Values.config.smtp.password | quote }}
+  MAIL_PORT: {{ .Values.config.smtp.port | quote }}
+  MAIL_USERNAME: {{ .Values.config.smtp.username | quote }}
+  PROXY_BACKEND_HTTP_PORT: "8080"
+  REDIS_HOST: {{ include "seat.service.redis" . | quote }}
+  REDIS_PORT: "6379"
+  SEAT_DOMAIN: {{ $domain.host | quote }}
+  SEAT_PLUGINS: {{ .Values.config.plugins | join "," | quote }}
+  TRAEFIK_ACME_EMAIL: you@domain.tld
+  TRAEFIK_HTTP_PORT: '80 # Only used for ACME, SeAT won''t listen here.'
+  TRAEFIK_HTTPS_PORT: "443"
+  XDG_CONFIG_HOME: /tmp
+kind: ConfigMap
+metadata:
+  name: {{ include "seat.seat.configmapName" . }}
